@@ -1,5 +1,5 @@
 /**
- * @file Tests of main.js against the real index.html, in jsdom with
+ * @file Tests of main.ts against the real index.html, in jsdom with
  * XMLHttpRequest faked. Checks wiring and data flow; layout is tested in e2e/.
  */
 
@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const html = readFileSync(resolve(process.cwd(), "src/index.html"), "utf8");
 const body = new DOMParser().parseFromString(html, "text/html").body.innerHTML;
 
-// Request addresses that main.js is expected to use
+// Request addresses that main.ts is expected to use
 const RATES_URL = "https://api.frankfurter.dev/v2/rates?base=";
 const NAMES_URL = "https://api.frankfurter.dev/v2/currencies";
 /** Fake rates response: a tiny, a normal and a near-1 rate. */
@@ -27,47 +27,47 @@ const NAMES = [
   { iso_code: "USD", name: "United States Dollar" },
 ];
 
-/**
- * Every FakeXhr created by the current copy of main.js.
- *
- * @type {FakeXhr[]}
- */
-let requests;
+/** Every FakeXhr created by the current copy of main.ts. */
+let requests: FakeXhr[];
+
+/** The events of a request that main.ts listens to. */
+type XhrEvent = "load" | "error" | "timeout";
 
 /**
  * Stands in for XMLHttpRequest. Nothing is sent: the test decides when and how
  * each request ends by calling respond() or fail().
  */
 class FakeXhr {
-  // readyState values that main.js compares against
+  // readyState values that main.ts compares against
   static UNSENT = 0;
   static OPENED = 1;
   static DONE = 4;
 
-  // State read by main.js
+  // State read by main.ts
   readyState = 0;
   status = 0;
   responseText = "";
+  // Set by main.ts and open(); unset until then
+  method?: string;
+  url?: string;
+  timeout?: number;
   // Recorded for assertions: send() count and registered handlers
   sends = 0;
-  listeners = {};
+  listeners: Partial<Record<XhrEvent, () => void>> = {};
 
   /** Registers the instance so that tests can find it. */
   constructor() {
     requests.push(this);
   }
-  /**
-   * @param {string} type       "load", "error" or "timeout".
-   * @param {Function} listener One handler per type is enough here.
-   */
-  addEventListener(type, listener) {
+  /** One handler per event type is enough here. */
+  addEventListener(type: XhrEvent, listener: () => void) {
     this.listeners[type] = listener;
   }
   /**
-   * @param {string} method HTTP method.
-   * @param {string} url    Request address.
+   * @param method HTTP method.
+   * @param url    Request address.
    */
-  open(method, url) {
+  open(method: string, url: string) {
     this.method = method;
     this.url = url;
     this.readyState = FakeXhr.OPENED;
@@ -79,10 +79,10 @@ class FakeXhr {
   /**
    * Completes the request as if the server answered.
    *
-   * @param {number} status HTTP status.
-   * @param {*} response    Body; anything but a string is sent as JSON.
+   * @param status   HTTP status.
+   * @param response Body; anything but a string is sent as JSON.
    */
-  respond(status, response) {
+  respond(status: number, response: unknown) {
     this.readyState = FakeXhr.DONE;
     this.status = status;
     this.responseText =
@@ -92,9 +92,9 @@ class FakeXhr {
   /**
    * Ends the request without an answer.
    *
-   * @param {"error"|"timeout"} type Which event to fire.
+   * @param type Which event to fire.
    */
-  fail(type) {
+  fail(type: Exclude<XhrEvent, "load">) {
     this.readyState = FakeXhr.DONE;
     this.status = 0;
     this.listeners[type]?.();
@@ -103,57 +103,84 @@ class FakeXhr {
 
 // --- Reading the page --------------------------------------------------------
 
-/** @param {string} selector @returns {?Element} First match. */
-const $ = (selector) => document.querySelector(selector);
-/** @returns {HTMLLIElement[]} All result cards. */
-const cards = () => [...document.querySelectorAll("#currency-list > li")];
-/** @returns {string[]} Codes of the cards the filter has not hidden. */
+/**
+ * The first element matching the selector. Throws if there is none, so tests
+ * need no null checks; use document.querySelector to assert absence.
+ */
+const $ = <T extends Element = HTMLElement>(selector: string): T => {
+  const element = document.querySelector<T>(selector);
+  if (!element) throw new Error(`Nothing matches ${selector}`);
+  return element;
+};
+/** All result cards. */
+const cards = () => [
+  ...document.querySelectorAll<HTMLLIElement>("#currency-list > li"),
+];
+/** Codes of the cards the filter has not hidden. */
 const shown = () => cards().filter((c) => !c.hidden).map((c) => c.dataset.code);
-/** @param {string} code @returns {?HTMLLIElement} That card. */
-const card = (code) => $(`[data-code="${code}"]`);
-/** @returns {FakeXhr|undefined} The names request. */
-const namesXhr = () => requests.find((r) => r.url === NAMES_URL);
+/** The card of a currency. */
+const card = (code: string) => $<HTMLLIElement>(`[data-code="${code}"]`);
+/** The value line of a currency's card. */
+const value = (code: string) => $(`[data-code="${code}"] .card-value`);
+/** The rates request if one has been made, otherwise undefined. */
+const findRatesXhr = () =>
+  requests.find((r) => r.url?.startsWith(RATES_URL));
+
+/** Narrows a looked-up request, failing the test if it was never made. */
+const made = (request: FakeXhr | undefined): FakeXhr => {
+  if (!request) throw new Error("The request was not made");
+  return request;
+};
+/** The names request. */
+const namesXhr = () => made(requests.find((r) => r.url === NAMES_URL));
 /** The rates request; one object is reused, so it shows the latest submit. */
-const ratesXhr = () => requests.find((r) => r.url?.startsWith(RATES_URL));
+const ratesXhr = () => made(findRatesXhr());
 
 // --- Acting as the user ------------------------------------------------------
 
 /** Submits like the button does, including the browser's validation. */
-const submit = () => $("#currency-converter-form").requestSubmit();
+const submit = () => $<HTMLFormElement>("#currency-converter-form").requestSubmit();
 /**
  * Submits and answers successfully.
  *
- * @param {object[]} [rates] Response body.
+ * @param rates Response body; may hold invalid items on purpose.
  */
-const convert = (rates = RATES) => {
+const convert = (rates: unknown[] = RATES) => {
   submit();
   ratesXhr().respond(200, rates);
 };
-/** @param {"EUR"|"USD"} value Currency to pick in the dropdown. */
-const selectBase = (value) => {
-  $("#base").value = value;
+/** Sets the base dropdown without telling the app, as a restore would. */
+const setBase = (value: string) => {
+  $<HTMLSelectElement>("#base").value = value;
+};
+/** Sets the sum field. */
+const setSum = (value: string) => {
+  $<HTMLInputElement>("#sum").value = value;
+};
+/** Picks a currency in the dropdown the way a user would. */
+const selectBase = (value: string) => {
+  setBase(value);
   $("#base").dispatchEvent(new Event("change"));
 };
-/** @param {string} value Text to put in the filter box. */
-const typeFilter = (value) => {
-  $("#currency-filter").value = value;
+/** Types the text into the filter box. */
+const typeFilter = (value: string) => {
+  $<HTMLInputElement>("#currency-filter").value = value;
   $("#currency-filter").dispatchEvent(new Event("input"));
 };
 
 /**
- * Loads a fresh page and a fresh copy of main.js, which does its setup on
+ * Loads a fresh page and a fresh copy of main.ts, which does its setup on
  * import.
  *
- * @param {() => void} [beforeImport] Changes the page before the script runs,
- *     e.g. to imitate a value restored by the browser.
- * @returns {Promise<void>}
+ * @param beforeImport Changes the page before the script runs, e.g. to imitate
+ *     a value restored by the browser.
  */
-const startApp = async (beforeImport = () => {}) => {
+const startApp = async (beforeImport: () => void = () => {}) => {
   vi.resetModules();
   requests = [];
   document.body.innerHTML = body;
   beforeImport();
-  await import("../src/main.js");
+  await import("../src/main");
 };
 
 // Every test starts with fake requests, a quiet console and a new app
@@ -196,14 +223,14 @@ describe("start and base currency", () => {
   });
 
   it("uses a base the browser restored without a change event", async () => {
-    await startApp(() => ($("#base").value = "USD"));
+    await startApp(() => setBase("USD"));
     expect($("#currency-indicator").textContent).toBe("$");
     submit();
     expect(ratesXhr().url).toBe(RATES_URL + "USD");
   });
 
   it("syncs the symbol when the browser restores the base late", () => {
-    $("#base").value = "USD";
+    setBase("USD");
     window.dispatchEvent(new Event("pageshow"));
     expect($("#currency-indicator").textContent).toBe("$");
   });
@@ -219,13 +246,13 @@ describe("conversion", () => {
   });
 
   it("renders a card per rate, multiplied by the sum", () => {
-    $("#sum").value = "100";
+    setSum("100");
     convert();
     expect(shown()).toEqual(["BTC", "SEK", "USD"]);
-    expect(card("SEK").querySelector(".card-value").textContent).toBe(
+    expect(value("SEK").textContent).toBe(
       "1,120.00",
     );
-    expect(card("BTC").querySelector(".card-value").textContent).toBe(
+    expect(value("BTC").textContent).toBe(
       "0.00185",
     );
     expect(card("SEK").style.getPropertyValue("--chars")).toBe("8");
@@ -233,7 +260,7 @@ describe("conversion", () => {
   });
 
   it("titles only shortened values with the full number", () => {
-    $("#sum").value = "1000000000";
+    setSum("1000000000");
     convert();
     expect(card("SEK").title).toBe("11,200,000,000.00");
     expect(card("BTC").title).toBe("");
@@ -246,19 +273,19 @@ describe("conversion", () => {
   });
 
   it("uses the sum that was submitted", () => {
-    $("#sum").value = "10";
+    setSum("10");
     submit();
-    $("#sum").value = "500";
+    setSum("500");
     ratesXhr().respond(200, RATES);
-    expect(card("SEK").querySelector(".card-value").textContent).toBe("112.00");
+    expect(value("SEK").textContent).toBe("112.00");
   });
 
   it("inserts API text as text, not HTML", () => {
     // Markup in API data must show up as plain text, not become elements
     namesXhr().respond(200, [{ iso_code: "<b>X</b>", name: "<img src=x>" }]);
     convert([{ quote: "<b>X</b>", rate: 1 }]);
-    expect($("#currency-list b")).toBeNull();
-    expect($("#currency-list img")).toBeNull();
+    expect(document.querySelector("#currency-list b")).toBeNull();
+    expect(document.querySelector("#currency-list img")).toBeNull();
     expect($(".card-code").textContent).toBe("<b>X</b>");
     expect($(".card-name").textContent).toBe("<img src=x>");
   });
@@ -266,14 +293,14 @@ describe("conversion", () => {
   it.each(["", "1000000000001", "0"])(
     "does not submit the sum '%s'",
     (value) => {
-      $("#sum").value = value;
+      setSum(value);
       submit();
-      expect(ratesXhr()).toBeUndefined();
+      expect(findRatesXhr()).toBeUndefined();
     },
   );
 
   it("accepts the maximum sum", () => {
-    $("#sum").value = "1000000000000";
+    setSum("1000000000000");
     submit();
     expect(ratesXhr().sends).toBe(1);
   });
@@ -282,7 +309,7 @@ describe("conversion", () => {
 // Every failure type goes the same way: message, cleanup, then recovery
 describe("errors", () => {
   /** Rows of [name, how the request fails, expected message]. */
-  const failures = [
+  const failures: [string, (x: FakeXhr) => void, RegExp][] = [
     ["a network error", (x) => x.fail("error"), /Could not reach/],
     ["a timeout", (x) => x.fail("timeout"), /took too long/],
     ["an error status", (x) => x.respond(500, "oops"), /error \(500\)/],
@@ -314,8 +341,8 @@ describe("errors", () => {
 
 // The optional names request: when it is sent, retried and applied
 describe("currency names", () => {
-  /** @param {string} code @returns {Element} The card's name line. */
-  const name = (code) => card(code).querySelector(".card-name");
+  /** The name line of a currency's card. */
+  const name = (code: string) => $(`[data-code="${code}"] .card-name`);
 
   it("requests them once at load, not again while in flight", () => {
     expect(namesXhr()).toMatchObject({ timeout: 10000, sends: 1 });
@@ -331,7 +358,7 @@ describe("currency names", () => {
     expect(name("SEK").title).toBe("Swedish Krona");
   });
 
-  it.each([
+  it.each<[string, (x: FakeXhr) => void]>([
     ["a network error", (x) => x.fail("error")],
     ["an error status", (x) => x.respond(500, "")],
     ["bad JSON", (x) => x.respond(200, "{nope")],

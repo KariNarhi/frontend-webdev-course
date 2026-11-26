@@ -7,7 +7,7 @@ export default defineConfig({
   test: {
     // Gives the tests a document and window
     environment: "jsdom",
-    include: ["test/**/*.test.js"],
+    include: ["test/**/*.test.ts"],
     reporters: [
       "default",
       // One self-contained file that opens without a server

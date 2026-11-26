@@ -1,13 +1,13 @@
-/** @file Unit tests of the response parsing in src/api.js. */
+/** @file Unit tests of the response parsing in src/api.ts. */
 
 import { describe, expect, it } from "vitest";
-import { parseCurrencies, parseRatesResponse } from "../src/api";
+import { parseCurrencies, parseRatesResponse, type Rate } from "../src/api";
 
 /** Message for any 2xx response that cannot be used. */
 const UNEXPECTED =
   "The rate service sent an unexpected response. Try again later.";
-/** A valid item as /v2/rates sends it. @type {import("../src/api").Rate} */
-const rate = { date: "2026-11-26", base: "EUR", quote: "SEK", rate: 11.23 };
+/** A valid item as /v2/rates sends it, optional fields included. */
+const rate: Rate = { date: "2026-11-26", base: "EUR", quote: "SEK", rate: 11.23 };
 
 // Success gives `rates`; every failure gives a user-facing `error`
 describe("parseRatesResponse", () => {

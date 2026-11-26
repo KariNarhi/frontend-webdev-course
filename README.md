@@ -1,6 +1,6 @@
 # Currency Converter
 
-A single-page web app that converts a sum in euros or US dollars into about 200 currencies and crypto assets, built with plain JavaScript.
+A single-page web app that converts a sum in euros or US dollars into about 200 currencies and crypto assets, built with TypeScript and no framework.
 
 ## Features
 
@@ -16,10 +16,10 @@ A single-page web app that converts a sum in euros or US dollars into about 200 
 
 | Area    | Used                                                                 |
 | ------- | -------------------------------------------------------------------- |
-| App     | JavaScript (ES modules), HTML, CSS, no framework                     |
+| App     | TypeScript (ES modules), HTML, CSS, no framework                     |
 | Styling | Bootstrap 5.3 (CSS only), Bebas Neue and Poppins fonts, custom theme |
 | Data    | Frankfurter API v2 (free, open source, no API key)                   |
-| Build   | webpack 5, Babel 8, webpack-dev-server                               |
+| Build   | webpack 5, Babel 8, webpack-dev-server, TypeScript 7 type checking   |
 | Testing | Vitest with jsdom, Playwright                                        |
 
 ## Getting started
@@ -38,6 +38,8 @@ To make a production build:
 ```sh
 npm run build
 ```
+
+The build checks types first and stops on errors. `npm run typecheck` runs only the check; `npm start` and the tests do not check types.
 
 The result is in `dist/`. Serve it from the root of a web server: the page loads its script from `/bundle.js`, so opening `index.html` directly from disk does not work.
 
@@ -65,18 +67,19 @@ The end-to-end tests fake the exchange rate API, except for the live smoke test.
 ```
 src/
   index.html          Page markup
-  main.js             Entry point: DOM handling and API requests
-  api.js              Validates API responses
-  format.js           Formats converted amounts
-  filter.js           Matches the filter text
+  main.ts             Entry point: DOM handling and API requests
+  api.ts              Validates API responses
+  format.ts           Formats converted amounts
+  filter.ts           Matches the filter text
   gta-vi-theme.css    Portable theme
   style.css           App layout and overrides
 test/                 Vitest tests
 e2e/                  Playwright tests and fixtures
-webpack.config.js     Build and dev server settings
+webpack.config.mts    Build and dev server settings
+tsconfig*.json        Type checking: app, and tests with configs
 ```
 
-On submit, `main.js` requests the rates for the selected base, `api.js` checks the response, and each rate is multiplied by the sum, formatted by `format.js` and shown as a card. Currency names are loaded separately, so conversion works even without them.
+On submit, `main.ts` requests the rates for the selected base, `api.ts` checks the response, and each rate is multiplied by the sum, formatted by `format.ts` and shown as a card. Currency names are loaded separately, so conversion works even without them.
 
 ## Good to know
 

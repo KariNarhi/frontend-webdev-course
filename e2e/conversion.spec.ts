@@ -1,5 +1,6 @@
 /** @file End-to-end tests of converting, filtering and the base. */
 
+import type { Route } from "@playwright/test";
 import { expect, NAMES, reply, test, ui } from "./fixtures";
 
 test.beforeEach(async ({ page }) => {
@@ -50,14 +51,14 @@ test("switches the base currency", async ({ page, api }) => {
 test("shows the spinner while rates load", async ({ page, api }) => {
   const app = ui(page);
   // Keep the route instead of answering it
-  let held;
+  let held: Route | undefined;
   api.rates = (route) => (held = route);
   await app.convert.click();
   await expect(app.spinner).toBeVisible();
 
   // Answer once the request has reached the handler
   await expect.poll(() => Boolean(held)).toBe(true);
-  await reply(held, [{ quote: "SEK", rate: 11.2 }]);
+  await reply(held!, [{ quote: "SEK", rate: 11.2 }]);
   await expect(app.spinner).toBeHidden();
   await expect(app.cards).toHaveCount(1);
 });
@@ -83,7 +84,7 @@ test("filters by code or name", async ({ page }) => {
 // Rates first, names afterwards: the opposite of the usual order
 test("fills in names that arrive late", async ({ page, api }) => {
   const app = ui(page);
-  let held;
+  let held: Route | undefined;
   api.names = (route) => (held = route);
   // Load again so that the names request goes to the new handler
   await page.reload();
@@ -92,7 +93,7 @@ test("fills in names that arrive late", async ({ page, api }) => {
   await expect(app.card("SEK").locator(".card-name")).toHaveText("");
 
   await expect.poll(() => Boolean(held)).toBe(true);
-  await reply(held, NAMES);
+  await reply(held!, NAMES);
   await expect(app.card("SEK")).toContainText("Swedish Krona");
 });
 

@@ -13,7 +13,7 @@ for (const value of ["", "0", "-5", "1000000000001"]) {
     const app = ui(page);
     await app.sum.fill(value);
     await app.convert.click();
-    expect(await app.sum.evaluate((input) => input.validity.valid)).toBe(false);
+    expect(await app.sum.evaluate((input: HTMLInputElement) => input.validity.valid)).toBe(false);
     await expect(app.spinner).toBeHidden();
     await expect(app.cards).toHaveCount(0);
     expect(api.rateRequests).toEqual([]);

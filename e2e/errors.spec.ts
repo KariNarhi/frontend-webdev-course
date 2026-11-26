@@ -1,10 +1,11 @@
 /** @file End-to-end tests of failing and stalled requests. */
 
 import http from "node:http";
-import { expect, RATES, reply, test, ui } from "./fixtures";
+import type { AddressInfo } from "node:net";
+import { expect, RATES, reply, test, ui, type Handler } from "./fixtures";
 
 /** Rows of [name, request handler that fails, expected alert text]. */
-const failures = [
+const failures: [string, Handler, string | RegExp][] = [
   ["being offline", (r) => r.abort("internetdisconnected"), /Could not reach/],
   [
     "an error status",
@@ -44,15 +45,22 @@ test("gives up on a stalled request after 10 seconds", async ({ page }) => {
   test.slow();
   // Accepts connections on a free port and never replies
   const server = http.createServer(() => {});
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  // A listening TCP server always reports its address as an AddressInfo
+  const { port } = server.address() as AddressInfo;
   // Before the app runs, redirect only the rates request to that server
   await page.addInitScript((stalled) => {
     const { open } = XMLHttpRequest.prototype;
-    XMLHttpRequest.prototype.open = function (method, url) {
-      const target = url.includes("/v2/rates") ? stalled : url;
-      return open.call(this, method, target);
+    XMLHttpRequest.prototype.open = function (
+      this: XMLHttpRequest,
+      method: string,
+      url: string | URL,
+    ) {
+      const target = String(url).includes("/v2/rates") ? stalled : url;
+      // true = asynchronous, the default; the typed overload requires it
+      return open.call(this, method, target, true);
     };
-  }, `http://127.0.0.1:${server.address().port}/`);
+  }, `http://127.0.0.1:${port}/`);
 
   try {
     const app = ui(page);

@@ -1,4 +1,4 @@
-/** @file Unit tests of the filter matching in src/filter.js. */
+/** @file Unit tests of the filter matching in src/filter.ts. */
 
 import { describe, expect, it } from "vitest";
 import { matchesQuery } from "../src/filter";

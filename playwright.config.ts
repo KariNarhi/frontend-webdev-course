@@ -10,8 +10,8 @@ const live = Boolean(process.env.LIVE);
 /** End-to-end test settings. */
 export default defineConfig({
   testDir: "e2e",
-  testMatch: live ? "live.spec.js" : "*.spec.js",
-  testIgnore: live ? [] : "live.spec.js",
+  testMatch: live ? "live.spec.ts" : "*.spec.ts",
+  testIgnore: live ? [] : "live.spec.ts",
   fullyParallel: true,
   // On CI, a forgotten test.only fails the run
   forbidOnly: Boolean(process.env.CI),

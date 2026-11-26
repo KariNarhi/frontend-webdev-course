@@ -1,30 +1,39 @@
-/** @file webpack configuration (CommonJS). */
+/**
+ * @file webpack configuration. Node runs this TypeScript file directly; .mts marks
+ * it as an ES module, so it uses import.meta.dirname instead of __dirname.
+ */
 
-let path = require("path");
-let CopyWebpackPlugin = require("copy-webpack-plugin");
+import path from "node:path";
+import CopyWebpackPlugin from "copy-webpack-plugin";
+import type { Configuration } from "webpack";
+// Adds the devServer field to the Configuration type
+import type {} from "webpack-dev-server";
 
 /**
- * Build and dev server settings. JavaScript goes through Babel into bundle.js;
- * HTML and CSS are copied as they are.
- *
- * @type {import("webpack").Configuration}
+ * Build and dev server settings. TypeScript goes through Babel into bundle.js
+ * (types are stripped, not checked; "npm run typecheck" does that). HTML and CSS
+ * are copied as they are.
  */
-module.exports = {
-  // main.js pulls in the other modules through its imports
+const config: Configuration = {
+  // main.ts pulls in the other modules through its imports
   entry: {
-    app: ["./src/main.js"],
+    app: ["./src/main.ts"],
   },
   // index.html loads /bundle.js with a hand-written script tag
   output: {
-    path: path.resolve(__dirname, "dist"),
+    path: path.resolve(import.meta.dirname, "dist"),
     publicPath: "/",
     filename: "bundle.js",
+  },
+  // Lets imports such as "./api" find the .ts files
+  resolve: {
+    extensions: [".ts", "..."],
   },
   // Transpile for the browsers in package.json "browserslist"
   module: {
     rules: [
       {
-        test: /\.js$/,
+        test: /\.ts$/,
         exclude: /node_modules/,
         use: {
           loader: "babel-loader",
@@ -55,3 +64,5 @@ module.exports = {
     }),
   ],
 };
+
+export default config;

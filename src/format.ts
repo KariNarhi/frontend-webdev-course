@@ -1,5 +1,6 @@
-/** @file Number formatting for converted amounts, used by main.js. */
+/** @file Number formatting for converted amounts, used by main.ts. */
 
+// The formatters are created once and reused for every card
 
 /** Up to 4 significant digits, for amounts below 1. */
 const smallValueFormat = new Intl.NumberFormat("en-US", {
@@ -20,28 +21,27 @@ const largeValueFormat = new Intl.NumberFormat("en-US", {
  * Whether formatAmount() shortens the amount. Judged after rounding to cents,
  * so 999,999,999.999 counts as one billion.
  *
- * @param {number} amount Converted amount.
- * @returns {boolean}
+ * @param amount Converted amount.
  */
-export const isCompact = (amount) => Math.round(amount * 100) / 100 >= 1e9;
+export const isCompact = (amount: number): boolean =>
+  Math.round(amount * 100) / 100 >= 1e9;
 
 /**
  * Every digit, with thousands separators and two decimals.
  *
- * @param {number} amount Converted amount.
- * @returns {string}
+ * @param amount Converted amount.
  */
-export const formatFullAmount = (amount) => valueFormat.format(amount);
+export const formatFullAmount = (amount: number): string =>
+  valueFormat.format(amount);
 
 /**
  * The text shown on a card. The form depends on the size of the amount:
  * below 1 up to 4 significant digits, from one billion the short form,
  * otherwise two decimals.
  *
- * @param {number} amount Converted amount (rate x sum).
- * @returns {string}
+ * @param amount Converted amount (rate x sum).
  */
-export const formatAmount = (amount) => {
+export const formatAmount = (amount: number): string => {
   // Two decimals would show small amounts (e.g. BTC) as 0.00
   if (amount > 0 && amount < 1) {
     const small = smallValueFormat.format(amount);

@@ -1,4 +1,4 @@
-/** @file Unit tests of the number formatting in src/format.js. */
+/** @file Unit tests of the number formatting in src/format.ts. */
 
 import { describe, expect, it } from "vitest";
 import { formatAmount, formatFullAmount, isCompact } from "../src/format";
