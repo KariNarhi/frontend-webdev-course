@@ -1,114 +1,143 @@
-*{
-	margin: 0;
-	padding: 0;
-	box-sizing: border-box;
+/* App-specific layout. Colors and fonts come from gta-vi-theme.css. */
+
+.app-container {
+  max-width: 62rem;
 }
 
-body {
-	font-family: Georgia, serif;
-	width: 100%;
+.app-nav .navbar-brand {
+  line-height: 1.2;
 }
 
-header {
-	display: flex;
-	justify-content: center;
-	padding: 20px 0;
+.app-panel {
+  /* Cancels the negative top margin that Bootstrap's .row adds */
+  margin-top: 0;
+  padding: 0 0.25rem 1rem;
+  background: rgba(59, 20, 107, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 1rem;
+  box-shadow: 0 1rem 2.5rem rgba(20, 5, 45, 0.35);
 }
 
-.controls {
-	display: flex;
-	justify-content: center;
-	
+.app-panel .form-label {
+  margin-bottom: 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
 }
 
-.controls > .field {
-	display: flex;
-	margin: 10px 20px;	
+.form-control.app-input,
+.form-select.app-input,
+.input-group-text,
+.btn-suggest {
+  min-height: 3rem;
 }
 
-.controls > .field > .field-label {
-	background-color: #e89631;
-	color: white;
-	padding: 5px 10px;
-	border-radius: 5px 0 0 5px;
+/* The theme styles text inputs only, so the select and addon are matched here */
+.form-select.app-input {
+  color: #fff;
+  background-color: rgba(59, 20, 107, 0.75);
+  /* Bootstrap's arrow is dark; this is the same one in the theme's yellow */
+  --bs-form-select-bg-img: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23ffb458' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+  border: 2px solid var(--magenta);
+  border-radius: 0.5rem;
 }
 
-.controls > .field > .field-input {
-	border: medium solid #e89631;
-	border-width: 1px;
+.form-select.app-input:focus {
+  border-color: var(--warm-yellow);
+  box-shadow: 0 0 0 0.2rem rgba(255, 180, 88, 0.35);
 }
 
-.controls input {
-	font-family: Georgia, serif;
-	font-size: 15px;
-	border: none;
-	outline: none;
-	height: 100%;
-	padding: 0 5px;
+.form-select.app-input option {
+  color: #fff;
+  background: var(--deep-violet);
 }
 
-.controls select {
-	background-color: transparent;
-	border: none;
-	outline: none;
-	height: 100%;
-	
+.input-group-text {
+  justify-content: center;
+  min-width: 3rem;
+  color: var(--deep-violet);
+  font-weight: 600;
+  background: var(--warm-yellow);
+  border: 2px solid var(--warm-yellow);
 }
 
-.controls input[type=submit]{
-	background-color: #e89631;
-	color: white;
-	padding: 0 20px;
-	border-radius: 3px;
+/* No native up/down arrows; the arrow keys still step the value */
+#sum {
+  -moz-appearance: textfield;
+  appearance: textfield;
 }
 
-.controls input[type=submit]:hover {
-	background-color: #a0a0a0;
-	cursor: pointer;
+#sum::-webkit-inner-spin-button,
+#sum::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }
 
-#currency-indicator {
-	background-color: #e89631;
-	color: white;
-	padding: 5px 10px;
-	border-radius: 0 5px 5px 0;
+#error-message {
+  padding: 0.75rem 1rem;
+  background: rgba(59, 20, 107, 0.85);
+  border: 2px solid var(--coral);
+  border-left-width: 0.5rem;
+  border-radius: 0.75rem;
+  overflow-wrap: anywhere;
 }
 
 #isLoading {
-	display: flex;
-	justify-content:center;
-	margin-top: 20px;
-	margin-bottom: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 1.5rem;
 }
 
 #currency-list {
-	list-style-type: none;
-	margin: 50px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5rem), 1fr));
+  gap: 0.5rem;
 }
 
 #currency-list > li {
-	padding: 5px 10px;
-	overflow: hidden;
+  container-type: inline-size;
+  min-width: 0;
+  padding: 0.5rem 0.7rem;
+  background: rgba(59, 20, 107, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 0.75rem;
+  font-variant-numeric: tabular-nums;
 }
 
-#currency-list > li > div:first-child{
-	float: left;
+/* Otherwise the display rules above could override the hidden attribute */
+#currency-list > li[hidden] {
+  display: none;
 }
 
-#currency-list > li > div:last-child{
-	float: right;
+.card-code {
+  color: var(--warm-yellow);
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  letter-spacing: 0.1em;
 }
 
-#currency-list > li:nth-child(odd){
-	background-color: #e0e0e0;
-	
+/* Two lines are always reserved so that the values line up */
+.card-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  height: 2rem;
+  margin-bottom: 0.25rem;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  color: rgba(255, 255, 255, 0.85);
+  overflow-wrap: anywhere;
 }
 
-
-
-
-
-
-
-
-
+.card-value {
+  /* 100cqi is the card's inner width; a character is about 0.65em wide */
+  font-size: min(1.1rem, calc(100cqi / (var(--chars) * 0.65)));
+  line-height: 1.65rem;
+  font-weight: 500;
+  white-space: nowrap;
+}

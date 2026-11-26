@@ -2,3 +2,9 @@ package-lock.json
 
 dist/
 node_modules/
+
+# test output
+test-results/
+playwright-report/
+playwright-report-live/
+vitest-report/
